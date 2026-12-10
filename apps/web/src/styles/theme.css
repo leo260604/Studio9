@@ -1,0 +1,30 @@
+/*
+ * ─── Studio 9 Designpalette ───────────────────────────────────────────────
+ * Zentrale, austauschbare Farbdefinition (vorläufige Corporate-Design-Werte).
+ * Für das finale Porsche-Informatik-CI nur diese Datei anpassen.
+ * Bewusst ohne rote Akzentfarben: Fehler/Warnungen verwenden Bernstein.
+ */
+:root {
+  --brand-navy: #073c61;        /* Dunkelblau */
+  --brand-blue: #075781;        /* Corporate Blue */
+  --brand-accent: #168db4;      /* Akzentblau */
+  --brand-light: #e1f3f9;       /* Hellblau */
+  --brand-silver: #dce3e8;      /* Silber */
+  --brand-bg: #f5f7f9;          /* Hintergrund */
+  --brand-white: #ffffff;       /* Weiß */
+  --brand-highlight: #4fc3dc;   /* Türkis – Logo-Highlight „9“ */
+
+  --text-strong: #0f2333;
+  --text-body: #334452;
+  --text-muted: #5f7180;
+
+  --success: #12805c;
+  --success-soft: #e3f5ee;
+  --warning: #a15c07;
+  --warning-soft: #fdf3e2;
+  --danger: #9a4a00;            /* destruktive Aktionen – Bernstein statt Rot */
+  --danger-soft: #fcefe3;
+  --neutral-soft: #eef2f5;
+
+  --radius: 14px;
+}

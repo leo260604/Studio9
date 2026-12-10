@@ -1,0 +1,467 @@
+// Studio 9 – Datenbankschema
+// Alle Zeitpunkte werden als timestamptz (UTC) gespeichert; die Darstellung erfolgt in Europe/Vienna.
+// Zusätzliche, von Prisma nicht abbildbare Regeln (Exclusion-Constraint gegen Doppelbuchungen,
+// CHECK-Constraints, Sequenz für Buchungsnummern) stehen in der Migration 0001_init/migration.sql.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Benutzer & Rollen ─────────────────────────────
+
+model Role {
+  id          String  @id @default(uuid()) @db.Uuid
+  code        String  @unique // EMPLOYEE | STUDIO_ADMIN | SYSTEM_ADMIN
+  name        String
+  description String?
+  users       User[]
+
+  @@map("roles")
+}
+
+enum AuthProvider {
+  LOCAL
+  ENTRA_ID
+}
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  email        String       @unique
+  name         String
+  passwordHash String?      @map("password_hash")
+  authProvider AuthProvider @default(LOCAL) @map("auth_provider")
+  externalId   String?      @unique @map("external_id") // Entra ID Object-ID (oid)
+  department   String?
+  costCenter   String?      @map("cost_center")
+  roleId       String       @map("role_id") @db.Uuid
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  isActive     Boolean      @default(true) @map("is_active")
+  lastLoginAt  DateTime?    @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sessions           Session[]
+  bookings           Booking[]           @relation("BookingRequester")
+  historyEntries     BookingHistory[]
+  notes              BookingNote[]
+  offersCreated      Offer[]
+  rescheduleRequests RescheduleRequest[] @relation("RescheduleRequestedBy")
+  rescheduleDecided  RescheduleRequest[] @relation("RescheduleDecidedBy")
+  notifications      Notification[]
+  blockedTimes       BlockedTime[]
+  auditLogs          AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model Session {
+  id         String   @id @default(uuid()) @db.Uuid
+  tokenHash  String   @unique @map("token_hash") // SHA-256 des Session-Tokens, das Token selbst wird nie gespeichert
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  ip         String?
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ───────────────────────────── Studio & Konfiguration ─────────────────────────────
+
+model Studio {
+  id          String   @id @default(uuid()) @db.Uuid
+  slug        String   @unique
+  name        String
+  location    String?
+  description String?
+  capacity    Int?
+  equipment   String[] @default([])
+  timezone    String   @default("Europe/Vienna")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  settings     StudioSettings?
+  availability Availability[]
+  blockedTimes BlockedTime[]
+  bookings     Booking[]
+
+  @@map("studios")
+}
+
+model StudioSettings {
+  id                  String   @id @default(uuid()) @db.Uuid
+  studioId            String   @unique @map("studio_id") @db.Uuid
+  studio              Studio   @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  bufferMinutes       Int      @default(30) @map("buffer_minutes")
+  slotIntervalMinutes Int      @default(30) @map("slot_interval_minutes")
+  minLeadHours        Int      @default(24) @map("min_lead_hours")
+  maxAdvanceDays      Int      @default(180) @map("max_advance_days")
+  allowWeekends       Boolean  @default(false) @map("allow_weekends")
+  // Reservierungsregel: Wie lange hält eine offene Anfrage (Status "Angefragt") den Zeitslot?
+  // 0 = Anfragen reservieren keinen Slot, erst die Prüfung durch das Studio-Team blockiert ihn.
+  requestHoldHours    Int      @default(72) @map("request_hold_hours")
+  reminderHoursBefore Int      @default(24) @map("reminder_hours_before")
+  contactEmail        String?  @map("contact_email")
+  infoText            String?  @map("info_text")
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("studio_settings")
+}
+
+/// Wöchentliche Öffnungszeiten bzw. buchbare Zeitfenster (Minuten ab Mitternacht, Ortszeit des Studios).
+model Availability {
+  id          String    @id @default(uuid()) @db.Uuid
+  studioId    String    @map("studio_id") @db.Uuid
+  studio      Studio    @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  weekday     Int // ISO: 1 = Montag … 7 = Sonntag
+  startMinute Int       @map("start_minute")
+  endMinute   Int       @map("end_minute")
+  validFrom   DateTime? @map("valid_from") @db.Date
+  validUntil  DateTime? @map("valid_until") @db.Date
+
+  @@index([studioId, weekday])
+  @@map("availability")
+}
+
+enum BlockedTimeType {
+  MAINTENANCE
+  HOLIDAY
+  CLOSURE
+  INTERNAL
+}
+
+model BlockedTime {
+  id          String          @id @default(uuid()) @db.Uuid
+  studioId    String          @map("studio_id") @db.Uuid
+  studio      Studio          @relation(fields: [studioId], references: [id], onDelete: Cascade)
+  type        BlockedTimeType
+  title       String
+  note        String?
+  startsAt    DateTime        @map("starts_at") @db.Timestamptz(3)
+  endsAt      DateTime        @map("ends_at") @db.Timestamptz(3)
+  allDay      Boolean         @default(false) @map("all_day")
+  createdById String?         @map("created_by_id") @db.Uuid
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([studioId, startsAt, endsAt])
+  @@map("blocked_times")
+}
+
+/// Globale Systemeinstellungen (Schlüssel/Wert), nur durch Systemadministratoren änderbar.
+model SystemSetting {
+  key         String   @id
+  value       Json
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedById String?  @map("updated_by_id") @db.Uuid
+
+  @@map("system_settings")
+}
+
+// ───────────────────────────── Services & Pakete ─────────────────────────────
+
+enum ServiceCategory {
+  RECORDING
+  LIVE
+}
+
+model BookingService {
+  id          String          @id @default(uuid()) @db.Uuid
+  key         String          @unique
+  name        String
+  description String?
+  category    ServiceCategory
+  icon        String          @default("video")
+  sortOrder   Int             @default(0) @map("sort_order")
+  isActive    Boolean         @default(true) @map("is_active")
+
+  bookings     Booking[]
+  packageRules PackageRule[]
+
+  @@map("booking_services")
+}
+
+model DurationOption {
+  id        String  @id @default(uuid()) @db.Uuid
+  key       String  @unique // H1 | H2 | H4 | FULL_DAY
+  label     String
+  minutes   Int
+  sortOrder Int     @default(0) @map("sort_order")
+  isActive  Boolean @default(true) @map("is_active")
+
+  bookings     Booking[]
+  packageRules PackageRule[]
+
+  @@map("duration_options")
+}
+
+/// Konfigurierbare Regel zur Paketzuordnung. Spezifischere Regeln (Service > Kategorie > alle) und höhere Priorität gewinnen.
+model PackageRule {
+  id               String           @id @default(uuid()) @db.Uuid
+  name             String
+  description      String?
+  serviceId        String?          @map("service_id") @db.Uuid
+  service          BookingService?  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  category         ServiceCategory?
+  durationOptionId String?          @map("duration_option_id") @db.Uuid
+  durationOption   DurationOption?  @relation(fields: [durationOptionId], references: [id], onDelete: Cascade)
+  includes         String[]         @default([])
+  priceCents       Int?             @map("price_cents")
+  priority         Int              @default(0)
+  isActive         Boolean          @default(true) @map("is_active")
+
+  bookings Booking[]
+
+  @@index([serviceId])
+  @@index([durationOptionId])
+  @@map("package_rules")
+}
+
+// ───────────────────────────── Buchungen ─────────────────────────────
+
+model BookingStatus {
+  code        String  @id // REQUESTED | IN_REVIEW | OFFERED | APPROVAL_PENDING | CONFIRMED | COMPLETED | REJECTED | CANCELLED
+  label       String
+  description String?
+  sortOrder   Int     @map("sort_order")
+  holdsSlot   Boolean @map("holds_slot")
+  isTerminal  Boolean @map("is_terminal")
+
+  bookings Booking[]
+
+  @@map("booking_statuses")
+}
+
+model Booking {
+  id                      String         @id @default(uuid()) @db.Uuid
+  bookingNumber           String         @unique @map("booking_number")
+  studioId                String         @map("studio_id") @db.Uuid
+  studio                  Studio         @relation(fields: [studioId], references: [id], onDelete: Restrict)
+  serviceId               String         @map("service_id") @db.Uuid
+  service                 BookingService @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  durationOptionId        String         @map("duration_option_id") @db.Uuid
+  durationOption          DurationOption @relation(fields: [durationOptionId], references: [id], onDelete: Restrict)
+  packageRuleId           String?        @map("package_rule_id") @db.Uuid
+  packageRule             PackageRule?   @relation(fields: [packageRuleId], references: [id], onDelete: SetNull)
+  packageName             String?        @map("package_name")
+  statusCode              String         @map("status_code")
+  status                  BookingStatus  @relation(fields: [statusCode], references: [code], onDelete: Restrict)
+  requesterId             String         @map("requester_id") @db.Uuid
+  requester               User           @relation("BookingRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  requesterName           String         @map("requester_name")
+  requesterEmail          String         @map("requester_email")
+  title                   String
+  description             String?
+  costCenter              String         @map("cost_center")
+  speakerCount            Int?           @map("speaker_count")
+  technicalRequirements   String?        @map("technical_requirements")
+  microphones             Int?
+  additionalSupport       String?        @map("additional_support")
+  specialRequests         String?        @map("special_requests")
+  startsAt                DateTime       @map("starts_at") @db.Timestamptz(3)
+  endsAt                  DateTime       @map("ends_at") @db.Timestamptz(3)
+  bufferMinutes           Int            @map("buffer_minutes")
+  /// endsAt + Pufferzeit – Grundlage für den Exclusion-Constraint gegen Überschneidungen.
+  blockedUntil            DateTime       @map("blocked_until") @db.Timestamptz(3)
+  /// true, solange die Buchung ihren Zeitslot exklusiv belegt (DB-Constraint greift nur dann).
+  holdsSlot               Boolean        @default(true) @map("holds_slot")
+  holdExpiresAt           DateTime?      @map("hold_expires_at") @db.Timestamptz(3)
+  cancellationReason      String?        @map("cancellation_reason")
+  externalCalendarEventId String?        @map("external_calendar_event_id")
+  reminderSentAt          DateTime?      @map("reminder_sent_at") @db.Timestamptz(3)
+  version                 Int            @default(1)
+  createdAt               DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  history            BookingHistory[]
+  notes              BookingNote[]
+  offers             Offer[]
+  rescheduleRequests RescheduleRequest[]
+  notifications      Notification[]
+
+  @@index([studioId, startsAt])
+  @@index([requesterId, startsAt])
+  @@index([statusCode])
+  @@index([holdExpiresAt])
+  @@map("bookings")
+}
+
+enum HistoryAction {
+  CREATED
+  STATUS_CHANGED
+  UPDATED
+  RESCHEDULED
+  OFFER_CREATED
+  OFFER_ACCEPTED
+  OFFER_DECLINED
+  RESCHEDULE_REQUESTED
+  RESCHEDULE_DECIDED
+  HOLD_EXPIRED
+  NOTE_ADDED
+}
+
+model BookingHistory {
+  id         String        @id @default(uuid()) @db.Uuid
+  bookingId  String        @map("booking_id") @db.Uuid
+  booking    Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  action     HistoryAction
+  fromStatus String?       @map("from_status")
+  toStatus   String?       @map("to_status")
+  actorId    String?       @map("actor_id") @db.Uuid
+  actor      User?         @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  comment    String?
+  changes    Json?
+  createdAt  DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_history")
+}
+
+model BookingNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  bookingId String   @map("booking_id") @db.Uuid
+  booking   Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  authorId  String?  @map("author_id") @db.Uuid
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([bookingId])
+  @@map("booking_notes")
+}
+
+enum OfferStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  SUPERSEDED
+}
+
+model Offer {
+  id                  String      @id @default(uuid()) @db.Uuid
+  bookingId           String      @map("booking_id") @db.Uuid
+  booking             Booking     @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  number              Int
+  status              OfferStatus @default(SENT)
+  items               Json // [{ label, quantity, unitPriceCents }]
+  totalCents          Int         @map("total_cents")
+  currency            String      @default("EUR")
+  validUntil          DateTime?   @map("valid_until") @db.Timestamptz(3)
+  notes               String?
+  confirmedCostCenter String?     @map("confirmed_cost_center")
+  createdById         String?     @map("created_by_id") @db.Uuid
+  createdBy           User?       @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  respondedAt         DateTime?   @map("responded_at") @db.Timestamptz(3)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([bookingId, number])
+  @@map("offers")
+}
+
+enum RescheduleStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+model RescheduleRequest {
+  id            String           @id @default(uuid()) @db.Uuid
+  bookingId     String           @map("booking_id") @db.Uuid
+  booking       Booking          @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  requestedById String?          @map("requested_by_id") @db.Uuid
+  requestedBy   User?            @relation("RescheduleRequestedBy", fields: [requestedById], references: [id], onDelete: SetNull)
+  proposedStart DateTime         @map("proposed_start") @db.Timestamptz(3)
+  proposedEnd   DateTime         @map("proposed_end") @db.Timestamptz(3)
+  reason        String?
+  status        RescheduleStatus @default(PENDING)
+  decidedById   String?          @map("decided_by_id") @db.Uuid
+  decidedBy     User?            @relation("RescheduleDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt     DateTime?        @map("decided_at") @db.Timestamptz(3)
+  decisionNote  String?          @map("decision_note")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([bookingId, status])
+  @@map("reschedule_requests")
+}
+
+// ───────────────────────────── Benachrichtigungen & Audit ─────────────────────────────
+
+enum NotificationType {
+  BOOKING_REQUESTED
+  BOOKING_REQUEST_RECEIVED_ADMIN
+  OFFER_CREATED
+  BOOKING_CONFIRMED
+  BOOKING_REJECTED
+  BOOKING_RESCHEDULED
+  RESCHEDULE_REQUESTED_ADMIN
+  BOOKING_CANCELLED
+  BOOKING_REMINDER
+  STATUS_CHANGED
+}
+
+enum NotificationChannel {
+  EMAIL
+  IN_APP
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+/// Outbox: Benachrichtigungen werden transaktional mit der Buchung angelegt und asynchron versendet.
+model Notification {
+  id        String              @id @default(uuid()) @db.Uuid
+  type      NotificationType
+  channel   NotificationChannel
+  userId    String?             @map("user_id") @db.Uuid
+  user      User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookingId String?             @map("booking_id") @db.Uuid
+  booking   Booking?            @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  recipient String?
+  subject   String
+  payload   Json?
+  status    NotificationStatus  @default(PENDING)
+  attempts  Int                 @default(0)
+  lastError String?             @map("last_error")
+  readAt    DateTime?           @map("read_at") @db.Timestamptz(3)
+  sentAt    DateTime?           @map("sent_at") @db.Timestamptz(3)
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([status, channel, createdAt])
+  @@index([userId, channel, readAt])
+  @@index([bookingId])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  ip         String?
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "./theme.css";
+
+@theme inline {
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --color-navy: var(--brand-navy);
+  --color-brand: var(--brand-blue);
+  --color-accent: var(--brand-accent);
+  --color-light: var(--brand-light);
+  --color-silver: var(--brand-silver);
+  --color-canvas: var(--brand-bg);
+  --color-highlight: var(--brand-highlight);
+  --color-strong: var(--text-strong);
+  --color-body: var(--text-body);
+  --color-muted: var(--text-muted);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-neutral-soft: var(--neutral-soft);
+  --radius-card: var(--radius);
+  --shadow-card: 0 1px 2px rgb(7 60 97 / 0.04), 0 4px 16px -4px rgb(7 60 97 / 0.08);
+  --shadow-pop: 0 12px 40px -12px rgb(7 60 97 / 0.28);
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body { @apply bg-canvas text-body font-sans; font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3, h4 { @apply text-strong tracking-tight; }
+  :focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 2px; }
+  ::selection { background: var(--brand-light); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

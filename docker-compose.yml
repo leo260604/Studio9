@@ -1,0 +1,48 @@
+# Studio 9 – lokale Gesamtumgebung
+#   docker compose up -d --build
+#   docker compose exec app npm run db:seed      (einmalig: Stammdaten + Demo-Benutzer)
+# App: http://localhost:4000 · Test-Postfach (Mailpit): http://localhost:8025
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: studio9
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-studio9}
+      POSTGRES_DB: studio9
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studio9"]
+      interval: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025" # Web-Oberfläche
+      - "1025:1025" # SMTP
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgresql://studio9:${POSTGRES_PASSWORD:-studio9}@db:5432/studio9
+      APP_URL: http://localhost:4000
+      CORS_ORIGINS: http://localhost:4000
+      # Browser akzeptieren Secure-Cookies auf http://localhost; hinter HTTPS-Proxy unverändert lassen.
+      COOKIE_SECURE: "true"
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: "Studio 9 <studio9@porsche-informatik.local>"
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    ports:
+      - "4000:4000"
+
+volumes:
+  db-data:
