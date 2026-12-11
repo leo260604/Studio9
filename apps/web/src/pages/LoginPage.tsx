@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/misc";
 import { useAuth } from "@/hooks/useAuth";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, IS_DEMO } from "@/lib/api";
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -86,6 +86,12 @@ export default function LoginPage() {
             </Button>
           )}
 
+          {providers.isError && (
+            <Alert tone="warning" title="Server nicht erreichbar" className="mt-6">
+              Die API antwortet nicht. Läuft sie (<code>npm run dev</code> im Projektordner) und ist die Datenbank gestartet? Details stehen im Terminal.
+            </Alert>
+          )}
+
           {providers.data?.local !== false && (
             <form onSubmit={submit} className="mt-8 flex flex-col gap-4" noValidate>
               {error && <Alert tone="danger">{error}</Alert>}
@@ -98,9 +104,9 @@ export default function LoginPage() {
               <Button type="submit" size="lg" loading={busy} className="mt-2">Anmelden</Button>
             </form>
           )}
-          {(import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === "true") && (
+          {(import.meta.env.DEV || IS_DEMO || import.meta.env.VITE_SHOW_DEMO_LOGINS === "true") && (
             <div className="mt-8 rounded-xl border border-dashed border-silver bg-white p-4 text-xs text-muted">
-              <p className="mb-2 font-semibold text-strong">Lokale Demo-Zugänge (Passwort: Studio9-Demo!)</p>
+              <p className="mb-2 font-semibold text-strong">{IS_DEMO ? "Demo-Zugänge – einfach anklicken und anmelden" : "Lokale Demo-Zugänge (Passwort: Studio9-Demo!)"}</p>
               <ul className="space-y-1">
                 {[["mitarbeiter@studio9.local", "Mitarbeiter"], ["studio@studio9.local", "Studio-9-Team"], ["admin@studio9.local", "Systemadmin"]].map(([m, r]) => (
                   <li key={m}>

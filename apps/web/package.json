@@ -8,7 +8,9 @@
     "build": "tsc --noEmit -p . && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dev:demo": "vite --mode demo",
+    "build:demo": "tsc --noEmit -p . && vite build --mode demo"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

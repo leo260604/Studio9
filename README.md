@@ -17,11 +17,28 @@ Details: [Architektur](docs/architecture.md) · [Microsoft 365](docs/microsoft-3
 
 Frontend: React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui (Radix), Lucide, Framer Motion, React Router, TanStack Query, react-hook-form · Backend: Node.js 22, Express 5, TypeScript, Zod, Prisma 7, PostgreSQL 16, Nodemailer, Luxon · Tests: Vitest, Supertest, Testing Library
 
+## Start in VS Code (Schritt für Schritt)
+
+Wichtig: `index.html` **nicht** direkt öffnen (Doppelklick, „Live Server“, „Open in Browser“). Die App wird von Vite gebaut und zeigt sonst nur einen Hinweis bzw. eine leere Seite.
+
+**Variante A – nur ausprobieren, ohne Datenbank (Demo-Modus):**
+
+1. Node.js 22 installieren (https://nodejs.org).
+2. In VS Code: *Terminal → Neues Terminal*.
+3. `npm install`
+4. `npm run demo`
+5. http://localhost:5173 öffnen und einen Demo-Zugang anklicken.
+
+Im Demo-Modus läuft das Backend simuliert im Browser (Daten im localStorage, zurücksetzen über das Benutzermenü).
+
+**Variante B – komplette App mit Datenbank:** siehe „Schnellstart mit Docker“ bzw. „Lokale Entwicklung“ unten, dann `npm run dev` und http://localhost:5173.
+
+**Bleibt die Seite leer?** Im Browser `F12` → Reiter *Konsole* öffnen und die rote Fehlermeldung kopieren. Im VS-Code-Terminal stehen die Meldungen von API (`[api]`) und Oberfläche (`[web]`).
+
 ## Schnellstart mit Docker
 
 ```bash
-docker compose up -d --build
-docker compose exec app npm run db:seed     # einmalig: Stammdaten + Demo-Benutzer
+docker compose up -d --build                # legt beim Start auch Stammdaten + Demo-Benutzer an (SEED_ON_START)
 ```
 
 - App: http://localhost:4000

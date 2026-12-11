@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router";
+import { createBrowserRouter, createMemoryRouter, Navigate, RouterProvider, useLocation } from "react-router";
+import { IS_DEMO } from "@/lib/api";
 import { AppShell } from "@/components/layout/AppShell";
 import { Spinner } from "@/components/ui/misc";
 import { useAuth } from "@/hooks/useAuth";
@@ -29,7 +30,7 @@ function RequireAuth({ children, permission }: { children: ReactNode; permission
 
 const s = (el: ReactNode) => <Suspense fallback={<Spinner />}>{el}</Suspense>;
 
-const router = createBrowserRouter([
+const routes = [
   { path: "/login", element: <LoginPage /> },
   {
     element: (
@@ -53,7 +54,10 @@ const router = createBrowserRouter([
       { path: "*", element: <NotFoundPage /> },
     ],
   },
-]);
+];
+
+// Die Demo läuft eingebettet (z. B. als Vorschau-Seite); dort wird die Navigation im Speicher gehalten.
+const router = IS_DEMO ? createMemoryRouter(routes, { initialEntries: ["/"] }) : createBrowserRouter(routes);
 
 export function AppRouter() {
   return <RouterProvider router={router} />;

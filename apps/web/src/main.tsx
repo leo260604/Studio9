@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { ApiError } from "@/lib/api";
 import { AuthProvider } from "@/hooks/useAuth";
+import { AppErrorBoundary } from "@/components/layout/AppErrorBoundary";
 import { AppRouter } from "./router";
 import "./styles/index.css";
 
@@ -18,11 +19,17 @@ const queryClient = new QueryClient({
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <AppRouter />
-        <Toaster position="top-right" richColors={false} toastOptions={{ classNames: { toast: "!rounded-xl !border-silver !shadow-pop !font-sans" } }} />
-      </AuthProvider>
-    </QueryClientProvider>
+    <AppErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AppRouter />
+          <Toaster
+            position="top-right"
+            richColors={false}
+            toastOptions={{ classNames: { toast: "!rounded-xl !border-silver !shadow-pop !font-sans" } }}
+          />
+        </AuthProvider>
+      </QueryClientProvider>
+    </AppErrorBoundary>
   </StrictMode>,
 );

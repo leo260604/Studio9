@@ -10,7 +10,22 @@ export class ApiError extends Error {
   }
 }
 
+/** Demo-Build (VITE_DEMO=true): Anfragen gehen an das simulierte Backend im Browser statt an den Server. */
+export const IS_DEMO = import.meta.env.VITE_DEMO === "true";
+
+async function demoRequest<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const { demoRequest: handle } = await import("@/demo/server");
+  const { status, data } = await handle(method, path, body === undefined ? undefined : JSON.parse(JSON.stringify(body)));
+  if (status === 204) return undefined as T;
+  if (status >= 400) {
+    const err = (data as { error?: { code?: string; message?: string; details?: { fieldErrors?: Record<string, string> } } }).error ?? {};
+    throw new ApiError(status, err.code ?? "ERROR", err.message ?? "Unbekannter Fehler.", err.details?.fieldErrors ?? {});
+  }
+  return JSON.parse(JSON.stringify(data)) as T;
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (IS_DEMO) return demoRequest<T>(method, path, body);
   let res: Response;
   try {
     res = await fetch(`/api${path}`, {

@@ -6,9 +6,27 @@
     <meta name="theme-color" content="#073C61" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Studio 9 – Buchungsplattform</title>
+    <style>
+      /* Hinweis erscheint nur, wenn die App nach einigen Sekunden nicht gestartet ist
+         (z. B. index.html direkt oder per "Live Server" geöffnet). React ersetzt ihn beim Start. */
+      #boot-hint { opacity: 0; animation: boot-hint-show 0s linear 4s forwards; font-family: system-ui, sans-serif;
+        max-width: 560px; margin: 12vh auto; padding: 28px; border-radius: 16px; background: #fff; color: #073C61;
+        border: 1px solid #DCE3E8; box-shadow: 0 8px 30px rgba(7, 60, 97, .08); line-height: 1.55; }
+      #boot-hint h1 { font-size: 20px; margin: 0 0 8px; }
+      #boot-hint code { background: #E1F3F9; padding: 1px 6px; border-radius: 6px; }
+      @keyframes boot-hint-show { to { opacity: 1; } }
+      body { background: #F5F7F9; margin: 0; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-hint">
+        <h1>Studio 9 wurde nicht gestartet</h1>
+        <p>Diese Datei kann nicht direkt (Doppelklick, „Live Server“, „Open in Browser“) geöffnet werden.</p>
+        <p>Starte die App im Terminal im Projektordner mit <code>npm run dev</code> und öffne dann
+          <a href="http://localhost:5173">http://localhost:5173</a>. Details stehen in der README unter „Start in VS Code“.</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -25,4 +25,5 @@ WORKDIR /app/apps/api
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD node -e "fetch('http://localhost:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 # Migrationen sind idempotent (prisma migrate deploy) und laufen bei jedem Start.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/server.js"]
+# SEED_ON_START=true legt Stammdaten und (bei SEED_DEMO_DATA=true) Demo-Benutzer an; der Seed ist idempotent.
+CMD ["sh", "-c", "npx prisma migrate deploy && if [ \"$SEED_ON_START\" = \"true\" ]; then npx tsx src/db/seed.ts; fi && node dist/server.js"]

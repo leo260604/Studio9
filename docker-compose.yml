@@ -41,6 +41,7 @@ services:
       SMTP_PORT: "1025"
       MAIL_FROM: "Studio 9 <studio9@porsche-informatik.local>"
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      SEED_ON_START: ${SEED_ON_START:-true}
     ports:
       - "4000:4000"
 

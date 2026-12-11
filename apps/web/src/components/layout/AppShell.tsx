@@ -11,7 +11,8 @@ import { cn, initials } from "@/lib/utils";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger } from "@/components/ui/dropdown";
 import { NotificationBell } from "./NotificationBell";
 import { useCatalog } from "@/hooks/queries";
-import { Megaphone } from "lucide-react";
+import { IS_DEMO } from "@/lib/api";
+import { Megaphone, RotateCcw } from "lucide-react";
 
 const ROLE_LABEL: Record<string, string> = { EMPLOYEE: "Mitarbeiter", STUDIO_ADMIN: "Studio-9-Team", SYSTEM_ADMIN: "Systemadministrator" };
 
@@ -104,11 +105,24 @@ function UserMenu({ dark }: { dark?: boolean }) {
       <DropdownContent>
         <DropdownLabel>{user.email}</DropdownLabel>
         <DropdownSeparator />
-        <DropdownItem asChild>
-          <a href="/api/me/data-export" download>
-            <Download /> Meine Daten exportieren
-          </a>
-        </DropdownItem>
+        {!IS_DEMO && (
+          <DropdownItem asChild>
+            <a href="/api/me/data-export" download>
+              <Download /> Meine Daten exportieren
+            </a>
+          </DropdownItem>
+        )}
+        {IS_DEMO && (
+          <DropdownItem
+            onSelect={async () => {
+              const { resetDemo } = await import("@/demo/server");
+              resetDemo();
+              window.location.reload();
+            }}
+          >
+            <RotateCcw /> Demo-Daten zurücksetzen
+          </DropdownItem>
+        )}
         <DropdownItem
           onSelect={async () => {
             await logout();
